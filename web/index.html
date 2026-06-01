@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Agente IA em Java</title>
+    <style>
+        :root {
+            --bg: #f4efe4;
+            --panel: rgba(255, 252, 247, 0.92);
+            --line: #d8c9ad;
+            --ink: #1f1b16;
+            --muted: #6c6255;
+            --accent: #bc5b2c;
+            --accent-dark: #7e3618;
+            --shadow: 0 24px 60px rgba(87, 55, 22, 0.16);
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            min-height: 100vh;
+            font-family: Georgia, "Times New Roman", serif;
+            color: var(--ink);
+            background:
+                radial-gradient(circle at top left, rgba(188, 91, 44, 0.18), transparent 28%),
+                radial-gradient(circle at bottom right, rgba(126, 54, 24, 0.12), transparent 30%),
+                linear-gradient(135deg, #efe2c4, var(--bg));
+            display: grid;
+            place-items: center;
+            padding: 24px;
+        }
+
+        .shell {
+            width: min(920px, 100%);
+            background: var(--panel);
+            border: 1px solid rgba(126, 54, 24, 0.14);
+            border-radius: 28px;
+            overflow: hidden;
+            box-shadow: var(--shadow);
+            backdrop-filter: blur(14px);
+        }
+
+        .hero {
+            padding: 28px 28px 18px;
+            border-bottom: 1px solid rgba(126, 54, 24, 0.12);
+            background: linear-gradient(180deg, rgba(255,255,255,0.45), rgba(255,255,255,0));
+        }
+
+        h1 {
+            margin: 0 0 8px;
+            font-size: clamp(2rem, 5vw, 3.5rem);
+            line-height: 0.95;
+            letter-spacing: -0.04em;
+        }
+
+        .hero p {
+            margin: 0;
+            max-width: 62ch;
+            color: var(--muted);
+            font-size: 1rem;
+        }
+
+        .chat {
+            padding: 24px;
+            display: grid;
+            gap: 18px;
+        }
+
+        #messages {
+            min-height: 360px;
+            max-height: 56vh;
+            overflow-y: auto;
+            display: grid;
+            gap: 12px;
+            padding-right: 8px;
+        }
+
+        .message {
+            padding: 14px 16px;
+            border-radius: 18px;
+            border: 1px solid var(--line);
+            line-height: 1.45;
+            white-space: pre-wrap;
+            animation: rise .25s ease-out;
+        }
+
+        .message.user {
+            background: #fff5eb;
+            margin-left: 14%;
+        }
+
+        .message.assistant {
+            background: #fffdf8;
+            margin-right: 14%;
+        }
+
+        .message.status {
+            background: rgba(188, 91, 44, 0.08);
+            color: var(--accent-dark);
+            font-style: italic;
+        }
+
+        form {
+            display: grid;
+            gap: 12px;
+        }
+
+        textarea {
+            width: 100%;
+            min-height: 120px;
+            resize: vertical;
+            border-radius: 18px;
+            border: 1px solid var(--line);
+            background: rgba(255,255,255,0.85);
+            padding: 16px;
+            font: inherit;
+            color: var(--ink);
+        }
+
+        button {
+            justify-self: start;
+            border: 0;
+            border-radius: 999px;
+            background: linear-gradient(135deg, var(--accent), var(--accent-dark));
+            color: white;
+            padding: 12px 20px;
+            font: inherit;
+            cursor: pointer;
+            transition: transform .2s ease, opacity .2s ease;
+        }
+
+        button:hover:not(:disabled) {
+            transform: translateY(-1px);
+        }
+
+        button:disabled {
+            opacity: 0.7;
+            cursor: wait;
+        }
+
+        .note {
+            color: var(--muted);
+            font-size: 0.95rem;
+        }
+
+        @keyframes rise {
+            from {
+                opacity: 0;
+                transform: translateY(8px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        @media (max-width: 720px) {
+            body {
+                padding: 12px;
+            }
+
+            .hero, .chat {
+                padding: 18px;
+            }
+
+            .message.user,
+            .message.assistant {
+                margin-left: 0;
+                margin-right: 0;
+            }
+        }
+    </style>
+</head>
+<body>
+<main class="shell">
+    <section class="hero">
+        <h1>Agente IA em Java</h1>
+        <p>Cliente web local com backend Java que encaminha suas mensagens para o modelo configurado no servidor.</p>
+    </section>
+    <section class="chat">
+        <div id="messages"></div>
+        <form id="chat-form">
+            <textarea id="prompt" placeholder="Digite sua pergunta para o GPT..." required></textarea>
+            <button type="submit" id="send-button">Enviar</button>
+        </form>
+        <div class="note">O backend lê a chave da variável OPENAI_API_KEY. Nada é salvo no frontend.</div>
+    </section>
+</main>
+<script>
+    const form = document.getElementById('chat-form');
+    const promptField = document.getElementById('prompt');
+    const messages = document.getElementById('messages');
+    const sendButton = document.getElementById('send-button');
+
+    function addMessage(role, text) {
+        const node = document.createElement('div');
+        node.className = `message ${role}`;
+        node.textContent = text;
+        messages.appendChild(node);
+        messages.scrollTop = messages.scrollHeight;
+        return node;
+    }
+
+    form.addEventListener('submit', async (event) => {
+        event.preventDefault();
+
+        const message = promptField.value.trim();
+        if (!message) {
+            return;
+        }
+
+        addMessage('user', message);
+        promptField.value = '';
+        promptField.focus();
+
+        const statusNode = addMessage('status', 'Consultando o modelo...');
+        sendButton.disabled = true;
+
+        try {
+            const response = await fetch('/api/chat', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ message })
+            });
+
+            const data = await response.json();
+            statusNode.remove();
+
+            if (!response.ok) {
+                const details = data.details ? `\n\nDetalhes: ${data.details}` : '';
+                addMessage('assistant', `Erro: ${data.error || 'Falha desconhecida'}${details}`);
+                return;
+            }
+
+            addMessage('assistant', data.reply || 'Sem resposta do modelo.');
+        } catch (error) {
+            statusNode.remove();
+            addMessage('assistant', `Erro de conexão: ${error.message}`);
+        } finally {
+            sendButton.disabled = false;
+        }
+    });
+
+    addMessage('assistant', 'Servidor pronto. Envie uma mensagem para testar.');
+</script>
+</body>
+</html>
